@@ -33,8 +33,8 @@ export function generateNotionMarkdown(podcast: PodcastData): string {
     generateMarkdownContent({
       ...podcast,
       description: plainTextToMarkdown(podcast.description),
-      // 金額やタグ風の文字が数式・Notionタグとして解釈されるのを防ぐ
-      summary: podcast.summary?.replace(/[$<]/g, "\\$&"),
+      // 金額やタグ風の文字が数式・Notionタグとして解釈されるのを防ぐ（エスケープ済みの文字はそのまま残す）
+      summary: podcast.summary?.replace(/\\.|[$<]/g, (m) => (m.startsWith("\\") ? m : `\\${m}`)),
     })
       .replace(/^---\n[\s\S]*?\n---\n/, (frontmatter) => `\`\`\`yaml\n${frontmatter}\`\`\`\n`)
       // サムネイルの代替テキストに含まれるタイトルの記号で画像の記法が壊れるのを防ぐ

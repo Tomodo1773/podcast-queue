@@ -49,6 +49,12 @@ describe("generateNotionMarkdown", () => {
     expect(result).toContain("### 見出し\n\n- **売上**は\\$5から\\$10\n  - 子\\<x>")
   })
 
+  it("要約でエスケープ済みの記号を二重にエスケープしない", () => {
+    const result = generateNotionMarkdown({ ...podcast, summary: "\\$5と$10、\\*注" })
+
+    expect(result).toContain("\\$5と\\$10、\\*注")
+  })
+
   it("サムネイルの代替テキストに含まれるタイトルの記号をエスケープする", () => {
     const result = generateNotionMarkdown({
       ...podcast,
