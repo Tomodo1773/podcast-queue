@@ -55,6 +55,7 @@ PodQueueは、ポッドキャストをプラットフォーム横断で一元管
 複数案を比較して決めた設計は `docs/adr/` に残す。該当箇所を変更する前に読むこと。
 
 - [ADR 0001: レコメンドの負例をプロファイルベクトルの補正で扱う](docs/adr/0001-recommendation-negative-feedback.md)
+- [ADR 0002: Notionへの出力に公式のMarkdown入力を使う](docs/adr/0002-notion-markdown-input.md)
 
 ## 実装手順
 
