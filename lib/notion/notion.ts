@@ -1,58 +1,45 @@
-import { markdownToBlocks } from "@tryfabric/martian"
 import { generateMarkdownContent, type PodcastData } from "@/lib/google/drive"
 
 const MAX_URL_LENGTH = 2000
 
-function sanitizeRichText(richText: unknown[]): unknown[] {
-  return richText.map((item) => {
-    const rt = item as { type: string; text?: { content: string; link?: { url: string } | null } }
-    if (rt.type === "text" && rt.text?.link?.url && rt.text.link.url.length > MAX_URL_LENGTH) {
-      return { ...rt, text: { content: rt.text.content, link: null } }
-    }
-    return item
-  })
+function escapeMarkdown(text: string): string {
+  return text.replace(/[!-/:-@[-`{-~]/g, "\\$&")
 }
 
-function sanitizeNotionBlocks(blocks: unknown[]): unknown[] {
-  return blocks.map((block) => {
-    const b = block as Record<string, unknown>
-    const blockType = b.type as string
-    if (!blockType) return block
-
-    const typeContent = b[blockType] as Record<string, unknown> | undefined
-    if (!typeContent) return block
-
-    const sanitized = { ...b, [blockType]: { ...typeContent } }
-
-    if (Array.isArray(typeContent.rich_text)) {
-      ;(sanitized[blockType] as Record<string, unknown>).rich_text = sanitizeRichText(typeContent.rich_text)
-    }
-
-    if (Array.isArray(typeContent.children)) {
-      ;(sanitized[blockType] as Record<string, unknown>).children = sanitizeNotionBlocks(typeContent.children)
-    }
-
-    return sanitized
-  })
+function linkUrl(url: string): string {
+  const label = escapeMarkdown(url)
+  // Notion APIは2000文字を超えるURLを受け付けないため、文字だけ残す
+  if (url.length > MAX_URL_LENGTH) return label
+  return `[${label}](${url.replaceAll("(", "%28").replaceAll(")", "%29")})`
 }
 
-function buildNotionChildren(markdown: string) {
-  const frontmatterMatch = markdown.match(/^---\n([\s\S]*?)\n---\n?/)
-  if (!frontmatterMatch) return sanitizeNotionBlocks(markdownToBlocks(markdown))
+// 書かれたとおりの文字と改行で表示されるMarkdownに変換する（URLはリンクにする）
+function plainTextToMarkdown(text: string): string {
+  return text
+    .split(/\r?\n/)
+    .map((line) =>
+      line
+        .trim()
+        .split(/(https?:\/\/[!-~]*[\w/=&#%+~-])/)
+        .map((part, i) => (i % 2 === 1 ? linkUrl(part) : escapeMarkdown(part)))
+        .join("")
+    )
+    .join("\n")
+    .replace(/([^\n])\n(?=[^\n])/g, "$1\\\n")
+}
 
-  const frontmatterText = frontmatterMatch[0].trimEnd()
-  const restContent = markdown.slice(frontmatterMatch[0].length)
-
-  const frontmatterBlock = {
-    object: "block" as const,
-    type: "code" as const,
-    code: {
-      rich_text: [{ type: "text" as const, text: { content: frontmatterText } }],
-      language: "yaml" as const,
-    },
-  }
-
-  return [frontmatterBlock, ...sanitizeNotionBlocks(markdownToBlocks(restContent))]
+export function generateNotionMarkdown(podcast: PodcastData): string {
+  return (
+    generateMarkdownContent({
+      ...podcast,
+      description: plainTextToMarkdown(podcast.description),
+      // 金額やタグ風の文字が数式・Notionタグとして解釈されるのを防ぐ
+      summary: podcast.summary?.replace(/[$<]/g, "\\$&"),
+    })
+      .replace(/^---\n[\s\S]*?\n---\n/, (frontmatter) => `\`\`\`yaml\n${frontmatter}\`\`\`\n`)
+      // サムネイルの代替テキストに含まれるタイトルの記号で画像の記法が壊れるのを防ぐ
+      .replace(`![${podcast.title}の`, () => `![${escapeMarkdown(podcast.title)}の`)
+  )
 }
 
 const NOTION_API_URL = "https://api.notion.com/v1"
@@ -144,7 +131,8 @@ export async function createNotionPage(
     body: JSON.stringify({
       parent: { database_id: databaseId },
       properties,
-      children: buildNotionChildren(generateMarkdownContent(podcast)),
+      markdown: generateNotionMarkdown(podcast),
+      markdown_version: "v2",
     }),
   })
 
