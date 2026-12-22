@@ -3,8 +3,7 @@
  */
 
 export type LineMessage =
-  | { type: "text"; text: string }
-  | { type: "flex"; altText: string; contents: FlexBubble | FlexCarousel }
+  { type: "text"; text: string } | { type: "flex"; altText: string; contents: FlexBubble | FlexCarousel }
 
 export type FlexBubble = {
   type: "bubble"
