@@ -1,16 +1,12 @@
 import { generateMarkdownContent, type PodcastData } from "@/lib/google/drive"
 
-const MAX_URL_LENGTH = 2000
-
 function escapeMarkdown(text: string): string {
   return text.replace(/[!-/:-@[-`{-~]/g, "\\$&")
 }
 
+// Notionの自動リンクはURL直後の日本語まで含めてしまうため、範囲を明示する
 function linkUrl(url: string): string {
-  const label = escapeMarkdown(url)
-  // Notion APIは2000文字を超えるURLを受け付けないため、文字だけ残す
-  if (url.length > MAX_URL_LENGTH) return label
-  return `[${label}](${url.replaceAll("(", "%28").replaceAll(")", "%29")})`
+  return `[${escapeMarkdown(url)}](${url.replaceAll("(", "%28").replaceAll(")", "%29")})`
 }
 
 // 書かれたとおりの文字と改行で表示されるMarkdownに変換する（URLはリンクにする）

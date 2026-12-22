@@ -28,16 +28,13 @@ describe("generateNotionMarkdown", () => {
     expect(result).toContain("\\# \\$5と\\$10 \\<b\\>\\\n\\-\\-\\-\\\n\\- a\\_b\n")
   })
 
-  it("説明文のURLをリンクにし、2000文字を超えるURLは文字だけ残す", () => {
-    const longUrl = `https://example.com/${"a".repeat(2000)}`
+  it("説明文のURLだけをリンクにし、直後の日本語を含めない", () => {
     const result = generateNotionMarkdown({
       ...podcast,
-      description: `詳細（https://example.com/a_(b)?c=1&d=2）はこちら\n${longUrl}`,
+      description: "詳細（https://example.com/a_(b)?c=1&d=2）はこちら",
     })
 
     expect(result).toContain("](https://example.com/a_%28b%29?c=1&d=2)）はこちら")
-    expect(result).not.toContain(`](${longUrl})`)
-    expect(result).toContain("a".repeat(2000))
   })
 
   it("要約の見出しと入れ子リストを維持し、数式やタグと誤認される記号だけエスケープする", () => {
