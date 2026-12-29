@@ -8,8 +8,7 @@
     "postcss-load-config",
     "tailwindcss",
     "tailwindcss-animate",
-    "tw-animate-css",
-    "tsx"
+    "tw-animate-css"
   ],
   "next": {
     "entry": ["app/**/*.{ts,tsx}", "middleware.{ts,tsx}"]

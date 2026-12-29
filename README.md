@@ -158,6 +158,20 @@ pnpm run knip
 pnpm run check
 ```
 
+### 外部サービスを使わずに動かす
+
+Dockerがあれば、APIキーや本番のDBなしで主要な機能を動かせます。DBと認証はローカルのSupabase、LINE・YouTube・Gemini・Notionは代替応答です。
+
+```bash
+# 検証用データで起動（ログイン情報は起動時に表示）
+pnpm run dev:local
+
+# PR前の一括検証（初回は sfw pnpm exec playwright install chromium --only-shell）
+sfw pnpm run verify
+```
+
+結合テストの一覧は `scripts/local/scenarios.ts`、設計の理由と確認できない範囲は [ADR 0003](docs/adr/0003-offline-verification.md) にあります。
+
 ### レコメンド用embeddingの再生成
 
 ベクトル入力は、semantic similarity用途のprefix、タイトル、URL除去後の説明先頭500文字で構成します。

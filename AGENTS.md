@@ -23,8 +23,17 @@
 - 正常系を中心にテストを実装
 - 異常系は必要最低限のものに限定
 - 1人開発のため、過度な品質は追求しない
-- 外部リソース中心でモック中心になるテストは見送る
-- テストフレームワーク: Vitest + Testing Library + happy-dom
+- 外部リソース中心でモック中心になるテストは見送り、`scripts/local/` の結合テストで確かめる
+- テストフレームワーク: Vitest + Testing Library + happy-dom、結合テストは `scripts/local/`、画面操作はPlaywright
+
+### 変更に合わせた検証
+
+- 機能追加では、新しい振る舞いを検証するテストを追加・更新する。既存のテストで十分なら、どのテストで確認できるかをPRに書く
+- 不具合修正では、まず修正前に失敗する再現テストを書き、修正後に通ることを確認する
+- 外部APIを追加するときは `scripts/local/fakes.ts` に代替応答を足す。未登録の通信は検査が失敗する
+- APIルート・cron・webhookなどの新しい処理経路は `scripts/local/scenarios.ts` の結合テスト、画面操作は `e2e/` を検討する。既存のシナリオで確認できるなら増やさない
+- テーブルを足したら `dataIsolation` が検証用の行を要求する。本人だけが読み書きできることを確かめるため、行を追加する
+- 本番のコードにテスト用の分岐を作らない
 
 ## アプリ概要
 
@@ -48,6 +57,9 @@ PodQueueは、ポッドキャストをプラットフォーム横断で一元管
   - `lib/recommendation/` — レコメンド対象の選定ロジックと興味プロファイルの合成
 - `hooks/` — カスタムReact hooks
 - `scripts/` — DBマイグレーション・ユーティリティスクリプト
+  - `scripts/local/` — 外部サービスなしで動かすための起動処理、代替応答、結合テスト
+- `e2e/` — Playwrightのブラウザテスト
+- `supabase/` — ローカル検証用のSupabase設定（本番には紐付けない）
 - `docs/adr/` — 設計判断の記録（検討した選択肢と決定の経緯）
 
 ## 設計判断の記録
@@ -56,6 +68,7 @@ PodQueueは、ポッドキャストをプラットフォーム横断で一元管
 
 - [ADR 0001: レコメンドの負例をプロファイルベクトルの補正で扱う](docs/adr/0001-recommendation-negative-feedback.md)
 - [ADR 0002: Notionへの出力に公式のMarkdown入力を使う](docs/adr/0002-notion-markdown-input.md)
+- [ADR 0003: 外部サービスを使わずに、入口から保存・通知までを検証する](docs/adr/0003-offline-verification.md)
 
 ## 実装手順
 
@@ -64,7 +77,7 @@ PodQueueは、ポッドキャストをプラットフォーム横断で一元管
 3. テストコードを実装する
 4. `sfw pnpm install` でSocket Firewallを通して依存関係を更新する
 5. pnpm run test でテストを行う
-6. pnpm run check を実行し、lint/format/typecheck/knipが通ることを確認する
+6. pnpm run check を実行し、lint/format/typecheck/knipが通ることを確認する。PR前は `sfw pnpm run verify` で一括検証する
 7. ドキュメント(AGENTS.md/CLAUDE.md, README.md)を更新する
 
 ## コマンド
@@ -80,6 +93,16 @@ sfw pnpm run lint         # Biome lint（--write付き）
 sfw pnpm run format       # Biome format（--write付き）
 sfw pnpm run typecheck    # tsc --noEmit
 sfw pnpm run knip         # 未使用コード検出
+
+# 外部サービスを使わない検証（Dockerが必要。初回は sfw pnpm exec playwright install chromium --only-shell）
+sfw pnpm run verify            # check・単体・結合・ブラウザをまとめて実行
+pnpm run dev:local             # 検証用データで開発サーバーを起動（http://127.0.0.1:3100）
+pnpm run reset:local           # 起動中のdev:localのデータを初期状態に戻す
+sfw pnpm run build:local       # 結合・ブラウザテストの前に必要なビルド
+sfw pnpm run test:integration  # 結合テスト（末尾にシナリオ名を付けると1件だけ実行）
+sfw pnpm run test:e2e          # ブラウザテスト
+sfw pnpm run test:mutation     # 純粋関数の変異検査（CIでは週次）
+pnpm run stop:local            # ローカルSupabaseを停止し、データも消す
 ```
 
 ## 技術スタック
@@ -140,3 +163,21 @@ LANGSMITH_PROJECT
 `AGENTS.md` と `CLAUDE.md`、`.agents/skills` と `.claude/skills` は同じ内容の別実体。片方を変更したら、もう一方も同じ内容に揃える。
 
 クローン後に `git config core.hooksPath .githooks` を実行する。
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

@@ -14,7 +14,16 @@
     "ci": "biome ci .",
     "check": "biome check --write . && tsc --noEmit && knip",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "build:local": "tsx scripts/local/index.ts build",
+    "dev:local": "tsx scripts/local/index.ts dev",
+    "reset:local": "tsx scripts/local/index.ts reset",
+    "stop:local": "supabase stop --no-backup",
+    "test:integration": "tsx scripts/local/index.ts test",
+    "test:e2e": "playwright test",
+    "test:mutation": "node scripts/mutation.mjs",
+    "verify": "pnpm run check && pnpm run test:coverage && pnpm run build:local && pnpm run test:integration && pnpm run test:e2e"
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.139",

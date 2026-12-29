@@ -1,0 +1,22 @@
+{
+  // ローカル検証（scripts/local/）専用。本番のSupabaseプロジェクトには紐付けない。
+  "$schema": "https://supabase.com/schemas/config/v1.json",
+  "project_id": "podcast-queue-local",
+  "db": {
+    "major_version": 17,
+    // 本番へ手で流しているSQLを番号順にそのまま適用し、空のDBから作れることも確かめる。
+    "migrations": { "enabled": false },
+    "seed": { "enabled": true, "sql_paths": ["../scripts/*.sql"] }
+  },
+  "auth": {
+    "site_url": "http://127.0.0.1:3100",
+    "email": { "enable_confirmations": false }
+  },
+  // アプリが使わないサービスは起動しない。
+  "realtime": { "enabled": false },
+  "storage": { "enabled": false },
+  "studio": { "enabled": false },
+  "local_smtp": { "enabled": false },
+  "edge_runtime": { "enabled": false },
+  "analytics": { "enabled": false }
+}
