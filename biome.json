@@ -34,7 +34,10 @@
       "suspicious": {
         "noExplicitAny": "warn",
         "noArrayIndexKey": "warn",
-        "useIterableCallbackReturn": "off"
+        "useIterableCallbackReturn": "off",
+        "noFocusedTests": "error",
+        "noSkippedTests": "error",
+        "noImportCycles": "error"
       },
       "complexity": {
         "noUselessFragments": "warn",
@@ -44,7 +47,15 @@
         "noNonNullAssertion": "off",
         "useNodejsImportProtocol": "off",
         "noUnusedTemplateLiteral": "warn",
-        "useTemplate": "off"
+        "useTemplate": "off",
+        "noRestrictedImports": {
+          "level": "error",
+          "options": {
+            "paths": {
+              "@/lib/supabase/admin": "Service RoleはRLSを迂回します。ログイン中の処理では @/lib/supabase/server を使ってください。利用者のセッションが無い入口（webhook・cron）だけがbiome.jsonのoverridesで許可されています。"
+            }
+          }
+        }
       },
       "correctness": {
         "useExhaustiveDependencies": "off",
@@ -58,6 +69,12 @@
       }
     }
   },
+  "overrides": [
+    {
+      "includes": ["app/api/line-webhook/**", "app/api/cron/**", "lib/line/**"],
+      "linter": { "rules": { "style": { "noRestrictedImports": "off" } } }
+    }
+  ],
   "javascript": {
     "formatter": {
       "quoteStyle": "double",

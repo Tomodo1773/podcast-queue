@@ -49,7 +49,7 @@ export function PodcastsHeader({ onPodcastAdded, sharedUrl, autoFetch }: Podcast
           </h1>
         </div>
         <div className="flex items-center gap-2 sm:gap-4">
-          <Button onClick={() => setOpen(true)}>
+          <Button onClick={() => setOpen(true)} aria-label="Podcastを追加">
             <PlusCircle className="size-4" />
             <span className="hidden sm:inline">Podcastを追加</span>
           </Button>
@@ -59,11 +59,11 @@ export function PodcastsHeader({ onPodcastAdded, sharedUrl, autoFetch }: Podcast
             </Link>
           </Button>
           <Button variant="ghost" size="icon" asChild>
-            <Link href="/settings">
+            <Link href="/settings" aria-label="設定">
               <Settings className="size-4" />
             </Link>
           </Button>
-          <Button variant="outline" onClick={handleLogout}>
+          <Button variant="outline" onClick={handleLogout} aria-label="ログアウト">
             <LogOut className="size-4" />
             <span className="hidden sm:inline">ログアウト</span>
           </Button>
