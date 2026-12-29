@@ -42,7 +42,8 @@ async function syncSchema() {
       (path): AppliedSql => ({ path, hash: createHash("sha256").update(readFileSync(path)).digest("hex") })
     )
   const query = "select path, hash from supabase_migrations.seed_files"
-  const { rows } = JSON.parse(supabaseCli("db", "query", "-o", "json", query)) as { rows: AppliedSql[] }
+  // CLIはAIエージェントからの実行を検出するとJSONの形を変えるため、固定する。
+  const rows = JSON.parse(supabaseCli("db", "query", "--agent=no", "-o", "json", query)) as AppliedSql[]
   const applied = new Map(rows.map(({ path, hash }) => [path, hash]))
   if (applied.size === files.length && files.every(({ path, hash }) => applied.get(path) === hash)) return
 
