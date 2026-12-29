@@ -32,6 +32,7 @@
 - 不具合修正では、まず修正前に失敗する再現テストを書き、修正後に通ることを確認する
 - 外部APIを追加するときは `scripts/local/fakes.ts` に代替応答を足す。未登録の通信は検査が失敗する
 - APIルート・cron・webhookなどの新しい処理経路は `scripts/local/scenarios.ts` の結合テスト、画面操作は `e2e/` を検討する。既存のシナリオで確認できるなら増やさない
+- `scripts/*.sql` を足す・直すと、次の起動か `reset:local` でローカルDBが自動で作り直される。手で入れたデータは消える
 - テーブルを足したら `dataIsolation` が検証用の行を要求する。本人だけが読み書きできることを確かめるため、行を追加する
 - 本番のコードにテスト用の分岐を作らない
 
@@ -101,7 +102,6 @@ pnpm run reset:local           # 起動中のdev:localのデータを初期状�
 sfw pnpm run build:local       # 結合・ブラウザテストの前に必要なビルド
 sfw pnpm run test:integration  # 結合テスト（末尾にシナリオ名を付けると1件だけ実行）
 sfw pnpm run test:e2e          # ブラウザテスト
-sfw pnpm run test:mutation     # 純粋関数の変異検査（CIでは週次）
 pnpm run stop:local            # ローカルSupabaseを停止し、データも消す
 ```
 

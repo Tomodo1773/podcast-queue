@@ -1,5 +1,7 @@
 import { execFileSync, spawn } from "node:child_process"
+import { createHash } from "node:crypto"
 import { once } from "node:events"
+import { readdirSync, readFileSync, rmSync } from "node:fs"
 import { pathToFileURL } from "node:url"
 import { createClient } from "@supabase/supabase-js"
 import { encrypt } from "../../lib/crypto"
@@ -15,6 +17,7 @@ export const owner = { id: "00000000-0000-4000-8000-000000000001", email: "owner
 export const other = { id: "00000000-0000-4000-8000-000000000002", email: "other@example.com" }
 
 const ENCRYPTION_KEY = "0".repeat(64)
+const SERVER_COVERAGE_DIR = "coverage/server"
 
 function supabaseCli(...args: string[]): string {
   return execFileSync("node_modules/.bin/supabase", args, {
@@ -22,6 +25,51 @@ function supabaseCli(...args: string[]): string {
     env: { ...process.env, SUPABASE_TELEMETRY_DISABLED: "1", DO_NOT_TRACK: "1" },
     stdio: ["ignore", "pipe", "inherit"],
   })
+}
+
+type AppliedSql = { path: string; hash: string }
+
+/**
+ * scripts/*.sql の追加・変更・削除をローカルDBへ反映する。中身は検証用データだけなので、差があれば作り直す。
+ * 適用済みの一覧はSupabase CLIがDB内に残す記録を使う。別のworktreeが同じDBを使ったときも食い違いに気づける。
+ */
+async function syncSchema() {
+  const files = readdirSync("scripts")
+    .filter((name) => name.endsWith(".sql"))
+    .map((name) => `scripts/${name}`)
+    .sort()
+    .map(
+      (path): AppliedSql => ({ path, hash: createHash("sha256").update(readFileSync(path)).digest("hex") })
+    )
+  const query = "select path, hash from supabase_migrations.seed_files"
+  const { rows } = JSON.parse(supabaseCli("db", "query", "-o", "json", query)) as { rows: AppliedSql[] }
+  const applied = new Map(rows.map(({ path, hash }) => [path, hash]))
+  if (applied.size === files.length && files.every(({ path, hash }) => applied.get(path) === hash)) return
+
+  console.log("scripts/*.sql が変わったため、ローカルDBを作り直します")
+  supabaseCli("db", "reset")
+  await waitForSupabase()
+}
+
+/** DBを作り直すと認証とAPIのコンテナも再起動するため、両方が応答するまで待つ */
+async function waitForSupabase() {
+  const { url, serviceRoleKey } = localSupabase()
+  const headers = { apikey: serviceRoleKey, authorization: `Bearer ${serviceRoleKey}` }
+  const isReady = (path: string) =>
+    fetch(url + path, { headers }).then(
+      (response) => response.ok,
+      () => false
+    )
+  const deadline = Date.now() + 30_000
+  while (!(await isReady("/auth/v1/health")) || !(await isReady("/rest/v1/podcasts?limit=1"))) {
+    if (Date.now() > deadline) throw new Error("Local Supabase did not become ready")
+    await new Promise((resolve) => setTimeout(resolve, 200))
+  }
+}
+
+async function startSupabase() {
+  supabaseCli("start")
+  await syncSchema()
 }
 
 /** ローカルSupabaseの接続先。検証は初期化でデータを消すため、必ずループバックであることを確かめる */
@@ -117,18 +165,24 @@ export async function seed(supabase: LocalSupabase) {
   )
 }
 
-export function buildApp() {
-  supabaseCli("start")
+export async function buildApp() {
+  await startSupabase()
+  // 前のビルドで取った実行記録は、新しい成果物の行と対応しない。
+  rmSync(SERVER_COVERAGE_DIR, { recursive: true, force: true })
   // フォントの取得が要るため、ビルドには通信の差し替えを掛けない。
   execFileSync("node_modules/.bin/next", ["build"], { env: appEnv(localSupabase()), stdio: "inherit" })
 }
 
 /** Supabase・代替サーバー・Next.jsを起動する。devはホットリロード、startはビルド済みの成果物を使う */
 export async function start(mode: "dev" | "start") {
-  supabaseCli("start")
+  await startSupabase()
   const supabase = localSupabase()
+  const reset = async () => {
+    await syncSchema()
+    await seed(supabase)
+  }
   await seed(supabase)
-  const fakes = await startFakes(() => seed(supabase))
+  const fakes = await startFakes(reset)
 
   const app = spawn(
     process.execPath,
@@ -137,6 +191,8 @@ export async function start(mode: "dev" | "start") {
       env: {
         ...appEnv(supabase),
         LOCAL_FAKE_ORIGIN: FAKE_ORIGIN,
+        // 結合・ブラウザテストで通った行を scripts/diff-coverage.mjs が読む。
+        ...(mode === "start" && { NODE_V8_COVERAGE: SERVER_COVERAGE_DIR }),
         NODE_OPTIONS: `--import=${pathToFileURL("scripts/local/redirect-fetch.mjs").href}`,
       },
       stdio: "inherit",

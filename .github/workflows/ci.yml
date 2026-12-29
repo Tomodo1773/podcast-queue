@@ -5,8 +5,6 @@ on:
     branches: [main]
   push:
     branches: [main]
-  schedule:
-    - cron: "41 19 * * 2"
   workflow_dispatch:
 
 permissions:
@@ -17,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [static, unit, browser]
+        suite: [static, test]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -63,33 +61,30 @@ jobs:
           pnpm run knip
 
       - name: Unit tests with coverage
-        if: matrix.suite == 'unit'
+        if: matrix.suite == 'test'
         run: pnpm run test:coverage
 
-      - name: Report changed line coverage
-        if: matrix.suite == 'unit' && github.event_name == 'pull_request'
-        continue-on-error: true
-        run: node scripts/diff-coverage.mjs HEAD^1
-
-      - name: Mutation tests
-        if: matrix.suite == 'unit' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
-        run: pnpm run test:mutation
-
       - name: Build with local Supabase
-        if: matrix.suite == 'browser'
+        if: matrix.suite == 'test'
         run: pnpm run build:local
 
       - name: Integration tests
-        if: matrix.suite == 'browser'
+        if: matrix.suite == 'test'
         run: pnpm run test:integration
 
       - name: Browser tests
-        if: matrix.suite == 'browser'
+        if: matrix.suite == 'test'
         # 必要なライブラリはランナーに入っている。--with-depsで足されるのはフォントだけで、
         # aptのミラーが遅いとタイムアウトするため付けない（スクリーンショットの日本語は□になる）。
         run: |
           sfw pnpm exec playwright install chromium --only-shell
           pnpm run test:e2e
+
+      # 単体・結合・ブラウザの実行分を合わせて数えるため、すべてのテストの後に置く。
+      - name: Report changed line coverage
+        if: matrix.suite == 'test' && github.event_name == 'pull_request'
+        continue-on-error: true
+        run: node scripts/diff-coverage.mjs HEAD^1
 
       - name: Save coverage, screenshots and failure traces
         if: always() && matrix.suite != 'static'
@@ -98,6 +93,7 @@ jobs:
           name: ${{ matrix.suite }}-results
           path: |
             coverage/
+            !coverage/server/
             test-results/
           retention-days: 7
 

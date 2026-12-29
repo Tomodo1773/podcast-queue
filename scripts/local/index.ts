@@ -30,7 +30,7 @@ async function test(names: string[]) {
 
 async function main([command, ...args]: string[]) {
   if (command === "dev" || command === "start") await serve(command)
-  else if (command === "build") buildApp()
+  else if (command === "build") await buildApp()
   else if (command === "reset") await resetLocal()
   else if (command === "test") await test(args.length ? args : Object.keys(scenarios))
   else throw new Error("Expected dev, start, build, reset or test")
