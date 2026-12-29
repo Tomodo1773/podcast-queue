@@ -57,7 +57,7 @@ export async function generateYoutubeSummary(url: string): Promise<string | null
         {
           role: "user",
           content: [
-            { type: "file", data: url, mediaType: "video/*" },
+            { type: "file", data: url, mediaType: "video/mp4" },
             { type: "text", text: YOUTUBE_SUMMARY_PROMPT },
           ],
         },

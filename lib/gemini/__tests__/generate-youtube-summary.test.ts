@@ -39,7 +39,7 @@ describe("generateYoutubeSummary", () => {
           {
             role: "user",
             content: [
-              { type: "file", data: "https://www.youtube.com/watch?v=test", mediaType: "video/*" },
+              { type: "file", data: "https://www.youtube.com/watch?v=test", mediaType: "video/mp4" },
               {
                 type: "text",
                 text: expect.stringContaining(
