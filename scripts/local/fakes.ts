@@ -185,7 +185,7 @@ export async function startFakes(reset: () => Promise<void>) {
       return send(404, {})
     } catch (error) {
       console.error(error)
-      return send(500, { error: String(error) })
+      return send(500, { error: "Fake server failed. See its log." })
     }
   })
 
