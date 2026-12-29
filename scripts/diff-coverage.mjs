@@ -4,22 +4,23 @@ import { SourceMap } from "node:module"
 import { dirname, relative, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
-const base = process.argv[2] ?? "origin/main"
+const SOURCES = ["app", "hooks", "lib"]
+const git = (...args) => execFileSync("git", ["-c", "core.quotePath=false", ...args], { encoding: "utf8" })
+
+/** mainが先に進んでいても、自分の変更だけを数える */
+function mergeBase() {
+  try {
+    return git("merge-base", "HEAD", "origin/main").trim()
+  } catch {
+    console.warn("origin/main が無いため、変更行カバレッジを省略します。")
+    process.exit(0)
+  }
+}
+
+const base = process.argv[2] ?? mergeBase()
 const diff = execFileSync(
   "git",
-  [
-    "-c",
-    "core.quotePath=false",
-    "diff",
-    "--no-color",
-    "--no-prefix",
-    "--unified=0",
-    base,
-    "--",
-    "app",
-    "hooks",
-    "lib",
-  ],
+  ["-c", "core.quotePath=false", "diff", "--no-color", "--no-prefix", "--unified=0", base, "--", ...SOURCES],
   { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }
 )
 
@@ -97,6 +98,14 @@ for (const line of diff.split("\n")) {
   }
 }
 
+// git add していない新しいファイルは差分に出ないので、全行を変更行として数える。
+for (const path of git("ls-files", "--others", "--exclude-standard", "--", ...SOURCES).split("\n")) {
+  for (const [number, count] of files.get(path) ?? []) {
+    total++
+    if (count === 0) missed.push(`${path}:${number}`)
+  }
+}
+
 const covered = total - missed.length
 const score = total
   ? `${((100 * covered) / total).toFixed(1)}%（${covered}/${total}行）`
@@ -111,5 +120,5 @@ if (process.env.GITHUB_STEP_SUMMARY) {
   appendFileSync(process.env.GITHUB_STEP_SUMMARY, message.replaceAll("\n", "  \n") + "\n")
 }
 if (covered < 0.8 * total) {
-  console.warn("::warning::差分行カバレッジが80%未満です。未実行行をジョブのサマリーで確認してください。")
+  console.warn("::warning::差分行カバレッジが80%未満です。上の未実行行を確認してください。")
 }

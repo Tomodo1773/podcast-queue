@@ -22,7 +22,7 @@
     "stop:local": "supabase stop --no-backup",
     "test:integration": "tsx scripts/local/index.ts test",
     "test:e2e": "playwright test",
-    "verify": "pnpm run check && pnpm run test:coverage && pnpm run build:local && pnpm run test:integration && pnpm run test:e2e"
+    "verify": "pnpm run check && pnpm run test:coverage && pnpm run build:local && pnpm run test:integration && pnpm run test:e2e && node scripts/diff-coverage.mjs"
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.139",
