@@ -85,8 +85,10 @@ jobs:
 
       - name: Browser tests
         if: matrix.suite == 'browser'
+        # 必要なライブラリはランナーに入っている。--with-depsで足されるのはフォントだけで、
+        # aptのミラーが遅いとタイムアウトするため付けない（スクリーンショットの日本語は□になる）。
         run: |
-          sfw pnpm exec playwright install --with-deps chromium --only-shell
+          sfw pnpm exec playwright install chromium --only-shell
           pnpm run test:e2e
 
       - name: Save coverage, screenshots and failure traces
