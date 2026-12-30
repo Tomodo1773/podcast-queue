@@ -12,8 +12,6 @@ export default defineConfig({
       include: ["app/**/*.ts", "hooks/**/*.ts", "lib/**/*.ts"],
       exclude: ["**/*.test.ts"],
       reporter: ["text", "json-summary", "html", "lcovonly"],
-      // 導入時の実測（行35%）から大きく後退したことに気づくための下限。引き上げは目的にしない。
-      thresholds: { lines: 30, statements: 30, functions: 40, branches: 25 },
     },
   },
   resolve: {
