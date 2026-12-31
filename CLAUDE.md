@@ -4,6 +4,28 @@
 
 常に日本語で回答してください。
 
+## 完了条件
+
+コードを変えたら、次がそろうまで完了にしない。動きを変えない整理でも同じ。
+
+1. 起動して自分で操作し、依頼どおりに動くのを確かめた。
+2. 同じ操作をなぞるテストがあり、処理を壊すと落ちる。画面はブラウザから、それ以外は届くイベントや呼び出しから始めて、表示・保存・送信の結果まで見る。
+3. 失敗したとき、利用者に失敗だと分かる。「無い」と「調べられなかった」を混ぜない。
+4. 外部サービスの呼び方と設定値は、記憶でなく、公式の資料か本物の応答で確かめた。
+5. `sfw pnpm verify` が通った。
+6. この会話を見ていない別のAIが、依頼と差分を見比べた。
+
+そろわない条件、人の手が要る作業、本物でまだ試していないことは、PRと最後の返信に書く。
+
+### このリポジトリでは
+
+- 起動: `pnpm run dev:local`（http://127.0.0.1:3100）
+- テストの手本: 画面は `e2e/podcasts.spec.ts`（失敗の試し方もここ）、LINEと定期実行は `scripts/local/scenarios.ts`。`vi.mock("@/…")` で自分のコードを差し替えた古いテストは手本にしない。
+- 見直しの観点: `lean-code-review` スキル。手元に無ければ、repo-standardsの `skills/lean-code-review/SKILL.md` を読む。
+- マージしても本番に入らないもの: `scripts/*.sql`（Supabaseへ手で流す）、Vercelの環境変数
+- 本番はUTCで動く。日付は日本時間に直してから数える。
+- 検査や検証環境のしくみを変えるときは、先に `docs/adr/0003-offline-verification.md` と、repo-standardsの `verification.md` を読む。
+
 ## サービスレベル
 
 少人数向けの個人開発アプリだが、ポートフォリオとして第三者に見せることを想定している。コードの読みやすさや設計の妥当性は意識しつつ、過度なエンジニアリングは避ける
@@ -12,29 +34,10 @@
 
 - 過度に高品質な実装は不要。
 - 必要な要件をよく考え最小のコードで要件を達成することが望ましい。
-- 開発者は1人。自分が使う上で最低限のエラーハンドリングやセキュリティ対応を行う
+- 開発者は1人。エラーハンドリングとセキュリティ対応は、完了条件の3を満たしたうえで、自分が使う上で最低限でよい
 - 病的なまでの正確さよりも、常にシンプルさを優先すること。
 - YAGNI、KISS、DRYを徹底せよ。
 - サイクロマチック複雑度（循環的複雑度）を増大させずに済む場合を除き、後方互換性のためのシムやフォールバックパスは設けないこと。
-
-## テスト方針
-
-- カバレッジだけを追い求めず、開発者が認知・管理できる範囲に留める
-- 正常系を中心にテストを実装
-- 異常系は必要最低限のものに限定
-- 1人開発のため、過度な品質は追求しない
-- 外部リソース中心でモック中心になるテストは見送り、`scripts/local/` の結合テストで確かめる
-- テストフレームワーク: Vitest + Testing Library + happy-dom、結合テストは `scripts/local/`、画面操作はPlaywright
-
-### 変更に合わせた検証
-
-- 機能追加では、新しい振る舞いを検証するテストを追加・更新する。既存のテストで十分なら、どのテストで確認できるかをPRに書く
-- 不具合修正では、まず修正前に失敗する再現テストを書き、修正後に通ることを確認する
-- 外部APIを追加するときは `scripts/local/fakes.ts` に代替応答を足す。未登録の通信は検査が失敗する
-- APIルート・cron・webhookなどの新しい処理経路は `scripts/local/scenarios.ts` の結合テスト、画面操作は `e2e/` を検討する。既存のシナリオで確認できるなら増やさない
-- `scripts/*.sql` を足す・直すと、次の起動か `reset:local` でローカルDBが自動で作り直される。手で入れたデータは消える
-- テーブルを足したら `dataIsolation` が検証用の行を要求する。本人だけが読み書きできることを確かめるため、行を追加する
-- 本番のコードにテスト用の分岐を作らない
 
 ## アプリ概要
 
@@ -71,16 +74,6 @@ PodQueueは、ポッドキャストをプラットフォーム横断で一元管
 - [ADR 0002: Notionへの出力に公式のMarkdown入力を使う](docs/adr/0002-notion-markdown-input.md)
 - [ADR 0003: 外部サービスを使わずに、入口から保存・通知までを検証する](docs/adr/0003-offline-verification.md)
 
-## 実装手順
-
-1. 実装計画を立てる。セッション内ですでにプランニングが終わっている場合は不要
-2. コードを実装する
-3. テストコードを実装する
-4. `sfw pnpm install` でSocket Firewallを通して依存関係を更新する
-5. pnpm run test でテストを行う
-6. pnpm run check を実行し、lint/format/typecheck/knipが通ることを確認する。PR前は `sfw pnpm run verify` で一括検証する
-7. ドキュメント(AGENTS.md/CLAUDE.md, README.md)を更新する
-
 ## コマンド
 
 ```bash
@@ -89,7 +82,7 @@ sfw pnpm install      # 依存関係インストール（Socket Firewall経由�
 sfw pnpm run build        # ビルド
 sfw pnpm run test         # テスト実行（vitest run）
 pnpm run test:watch   # テスト監視モード
-sfw pnpm run check        # formatting + linting + typecheck + knip（CI前に必ず実行）
+sfw pnpm run check        # formatting + linting + typecheck + knip
 sfw pnpm run lint         # Biome lint（--write付き）
 sfw pnpm run format       # Biome format（--write付き）
 sfw pnpm run typecheck    # tsc --noEmit
@@ -98,7 +91,7 @@ sfw pnpm run knip         # 未使用コード検出
 # 外部サービスを使わない検証（Dockerが必要。初回は sfw pnpm exec playwright install chromium --only-shell）
 sfw pnpm run verify            # check・単体・結合・ブラウザをまとめて実行
 pnpm run dev:local             # 検証用データで開発サーバーを起動（http://127.0.0.1:3100）
-pnpm run reset:local           # 起動中のdev:localのデータを初期状態に戻す
+pnpm run reset:local           # 起動中のdev:localのデータを初期状態に戻す（scripts/*.sqlを変えたときは自動で作り直される）
 sfw pnpm run build:local       # 結合・ブラウザテストの前に必要なビルド
 sfw pnpm run test:integration  # 結合テスト（末尾にシナリオ名を付けると1件だけ実行）
 sfw pnpm run test:e2e          # ブラウザテスト
@@ -112,7 +105,7 @@ pnpm run stop:local            # ローカルSupabaseを停止し、データも
 - **DB/認証**: Supabase (PostgreSQL + Auth)
 - **AI**: Vercel AI SDK + Google Gemini
 - **Linter/Formatter**: Biome（ESLint/Prettierは不使用）
-- **テスト**: Vitest + Testing Library + happy-dom
+- **テスト**: 単体はVitest + Testing Library + happy-dom、結合は `scripts/local/`、画面はPlaywright
 - **パスエイリアス**: `@/*` でルートからのインポート
 
 ## コードスタイル
