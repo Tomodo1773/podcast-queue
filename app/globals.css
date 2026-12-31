@@ -141,3 +141,9 @@
   --normal-border: var(--color-blue-600);
   --normal-text: white;
 }
+
+/* 説明文は--normal-textを見ず濃い灰色になるため、色の付いた背景では読めない */
+[data-sonner-toast][data-styled][data-type="error"] [data-description],
+[data-sonner-toast][data-styled][data-type="info"] [data-description] {
+  color: inherit;
+}

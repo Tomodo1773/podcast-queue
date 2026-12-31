@@ -38,6 +38,13 @@ const fetchPodcasts = async (userId: string): Promise<Podcast[]> => {
   return data || []
 }
 
+// ログインが切れていると、Supabaseはエラーを返さず、1件も変えないまま成功を返す。
+// 呼ぶ側は、エラーの有無だけでなく、変わった行があるかも見る。
+const notifyFailure = (message: string, error: unknown) => {
+  console.error(message, error)
+  toast.error(message, { description: "ページを開き直して、もう一度お試しください。" })
+}
+
 export function PodcastList({ userId }: PodcastListProps) {
   const [filter, setFilter] = useState<WatchFilter>("unwatched")
   const [priorityFilter, setPriorityFilter] = useState<PriorityFilter>("all")
@@ -54,7 +61,12 @@ export function PodcastList({ userId }: PodcastListProps) {
     return "grid"
   })
 
-  const { data: podcasts = [], isLoading, mutate } = useSWR(["podcasts", userId], () => fetchPodcasts(userId))
+  const {
+    data: podcasts = [],
+    error: loadError,
+    isLoading,
+    mutate,
+  } = useSWR(["podcasts", userId], () => fetchPodcasts(userId))
 
   const filteredPodcasts = useMemo(
     () => applyFilterAndSort(podcasts, filter, priorityFilter, sortBy),
@@ -88,10 +100,14 @@ export function PodcastList({ userId }: PodcastListProps) {
           ? podcast?.watched_at || new Date().toISOString()
           : null
 
-    const { error } = await supabase.from("podcasts").update({ status: newStatus, watched_at }).eq("id", id)
+    const { data, error } = await supabase
+      .from("podcasts")
+      .update({ status: newStatus, watched_at })
+      .eq("id", id)
+      .select("id")
 
-    if (error) {
-      console.error("[v0] ステータス更新エラー:", error)
+    if (error || data.length === 0) {
+      notifyFailure("視聴状態を変更できませんでした", error)
     } else {
       const updated = podcasts.map((p) => (p.id === id ? { ...p, status: newStatus, watched_at } : p))
       mutate(updated, false)
@@ -114,10 +130,10 @@ export function PodcastList({ userId }: PodcastListProps) {
   const handleDelete = async (id: string) => {
     const supabase = createClient()
 
-    const { error } = await supabase.from("podcasts").delete().eq("id", id)
+    const { data, error } = await supabase.from("podcasts").delete().eq("id", id).select("id")
 
-    if (error) {
-      console.error("[v0] 削除エラー:", error)
+    if (error || data.length === 0) {
+      notifyFailure("削除できませんでした", error)
     } else {
       if (selectedPodcastId === id) setSelectedPodcastId(null)
       if (editingPodcastId === id) setEditingPodcastId(null)
@@ -131,10 +147,14 @@ export function PodcastList({ userId }: PodcastListProps) {
   const handleChangePriority = async (id: string, newPriority: Priority) => {
     const supabase = createClient()
 
-    const { error } = await supabase.from("podcasts").update({ priority: newPriority }).eq("id", id)
+    const { data, error } = await supabase
+      .from("podcasts")
+      .update({ priority: newPriority })
+      .eq("id", id)
+      .select("id")
 
-    if (error) {
-      console.error("[v0] 優先度更新エラー:", error)
+    if (error || data.length === 0) {
+      notifyFailure("優先度を変更できませんでした", error)
     } else {
       mutate(
         podcasts.map((p) => (p.id === id ? { ...p, priority: newPriority } : p)),
@@ -285,11 +305,11 @@ export function PodcastList({ userId }: PodcastListProps) {
   ) => {
     const supabase = createClient()
 
-    const { error } = await supabase.from("podcasts").update(updates).eq("id", id)
+    const { data, error } = await supabase.from("podcasts").update(updates).eq("id", id).select("id")
 
-    if (error) {
+    if (error || data.length === 0) {
       console.error("[v0] Podcast更新エラー:", error)
-      throw error
+      throw error ?? new Error("保存できませんでした。ページを開き直して、もう一度お試しください。")
     } else {
       mutate(
         podcasts.map((p) => (p.id === id ? { ...p, ...updates } : p)),
@@ -406,9 +426,11 @@ export function PodcastList({ userId }: PodcastListProps) {
       {filteredPodcasts.length === 0 ? (
         <div className="text-center py-12">
           <p className="text-muted-foreground">
-            {filter === "all"
-              ? "まだPodcastが登録されていません"
-              : `${filter === "watched" ? "視聴済み" : "未視聴"}のPodcastがありません`}
+            {loadError
+              ? "一覧を読み込めませんでした。ページを開き直して、もう一度お試しください。"
+              : filter === "all"
+                ? "まだPodcastが登録されていません"
+                : `${filter === "watched" ? "視聴済み" : "未視聴"}のPodcastがありません`}
           </p>
         </div>
       ) : viewMode === "grid" ? (
